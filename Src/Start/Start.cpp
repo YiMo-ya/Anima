@@ -65,12 +65,15 @@ namespace Start
 			{
 				if (HistoryRt.resize({ unsigned int(size.x.value + 2),unsigned int(size.y.value + 2) }))
 				{
-					static Color ClearColor = UD.IsDarkMode ? Color(0, 0, 0, 0) : Color(255, 255, 255, 0);
+					const Color ClearColor = UD.IsDarkMode ? Color(0, 0, 0, 0) : Color(255, 255, 255, 0);
 					HistoryRt.clear(ClearColor);
-					//HistoryRt.clear(Color::Red);
 
-					XGraph::SetFillColor(Color::Black);
-					XGraph::RectangleShape::FillRoundRect(1,1,100,100, 5, HistoryRt);
+					XGraph::SetColor(UI::MainColor);
+					XGraph::SetFillColor(UI::FillColor);
+					//不能声明为 static：只会在首次调用时求值，窗口/屏幕变化后线宽永不更新
+					static int lw = max(1, ScreenSize.x / 1000);
+					XGraph::LineShape::SetLineWidth(lw);
+					XGraph::RectangleShape::FillRoundRect_WithoutBorder(1,1, size.x.value, size.y.value, UI::RoundSize, HistoryRt);
 
 					HistoryRt.display();	
 
@@ -80,11 +83,7 @@ namespace Start
 				
 			}
 
-			XGraph::SetColor(UI::MainColor);
-			XGraph::SetFillColor(UI::FillColor);
-			static int lw = ScreenSize.x / 1000;
-			XGraph::LineShape::SetLineWidth(lw);
-			XGraph::RectangleShape::FillRoundRect(pos.x.value, pos.y.value, size.x.value, size.y.value, UI::RoundSize, MainWindow);
+			
 
 			//绘制纹理
 			Sprite s(HistoryRt.getTexture());

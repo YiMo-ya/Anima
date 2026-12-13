@@ -1,4 +1,4 @@
-#include "User.h"
+﻿#include "User.h"
 
 #include "Xs/Xs.h"
 
@@ -9,9 +9,14 @@
 namespace
 {
 	//解析配置
-	std::vector<std::wstring> GetConfig(std::wstring config)
+	/// <summary>
+	/// 按分隔符（: , { }）拆分配置字符串
+	/// </summary>
+	/// <param name="config">待解析的配置字符串，只读引用避免整串拷贝</param>
+	/// <param name="out">解析结果输出容器，函数内部会先清空</param>
+	void GetConfig(const std::wstring& config, std::vector<std::wstring>& out)
 	{
-        std::vector<std::wstring> out;
+        out.clear();
         std::wstring cur;
 
         for (wchar_t c : config) {
@@ -27,8 +32,6 @@ namespace
         }
         if (!cur.empty())
             out.push_back(cur);
-
-        return out;
 	}
 }
 
@@ -45,11 +48,14 @@ void UserData::LoadUserData(std::wstring filename)
         //配置（未解析）
         string ConfigTemp;
 
+        //解析结果容器，循环外复用，避免每行重新分配
+        vector<wstring> Config;
+
         //读取配置
         while (getline(UserDataIn,ConfigTemp))
         {
             //解析配置
-            vector<wstring> Config = GetConfig(XString::Convert::utf8_to_wstring(ConfigTemp));
+            GetConfig(XString::Convert::utf8_to_wstring(ConfigTemp), Config);
 
             //解析不为空
             if (Config.size() > 1)
@@ -62,6 +68,8 @@ void UserData::LoadUserData(std::wstring filename)
 
         }
 
+        //显式关闭，与项目其他 ifstream 用法保持一致
+        UserDataIn.close();
     }
     else
     {
@@ -77,7 +85,10 @@ void UserData::InitUserData(std::wstring filename)
 	using namespace std;
     using namespace xs;
     
-    filesystem::create_directory(L"User");
+    //统一使用 ExePath 拼接的绝对路径（与 LoadUserData 的读取路径保持一致），
+    //并用 error_code 重载避免目录已存在或权限问题时抛异常
+    std::error_code ec;
+    filesystem::create_directories(AppPath::ExePath / L"User", ec);
 
 	ofstream UserDataOut(AppPath::ExePath / L"User" / filename);
 

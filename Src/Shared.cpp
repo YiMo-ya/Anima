@@ -38,4 +38,7 @@ namespace UI
 
 	//标准圆角半径
 	int RoundSize;
+
+	//基本偏移
+	int BasicOffset;
 }

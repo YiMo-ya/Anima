@@ -147,6 +147,10 @@ namespace Main
 		{
 			XWindow::SetBackGroundColor(UD.IsDarkMode ? Color(30, 30, 30) : Color(230, 230, 230));
 		}
+
+		//设置基本偏移
+		WindowSize = XWindow::GetWindowSize(MainWindow);
+		UI::BasicOffset = WindowSize.x / 50;
 	}
 
 	//软件主逻辑

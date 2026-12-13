@@ -27,6 +27,9 @@
     <Filter Include="Code\UI">
       <UniqueIdentifier>{98f1fc06-e49b-44ee-80e5-a76a95048972}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Code\NewProject">
+      <UniqueIdentifier>{58cdf076-aa15-4f45-b6b4-ff2481ab2edd}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Main\Main.cpp">
@@ -46,6 +49,9 @@
     </ClCompile>
     <ClCompile Include="Src\UI\UI.cpp">
       <Filter>Code\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\NewProject\NewProject.cpp">
+      <Filter>Code\NewProject</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -69,6 +75,9 @@
     </ClInclude>
     <ClInclude Include="Src\UI\UI.h">
       <Filter>Code\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\NewProject\NewProject.h">
+      <Filter>Code\NewProject</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

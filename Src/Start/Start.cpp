@@ -1,14 +1,24 @@
 #include "Start.h"
+#include "UI/UI.h"
+#include "Shared.h"
+#include "NewProject/NewProject.h"
 
 namespace Start
 {
 	static std::wstring Title = L"开始";
+	int StartClock = 50;
 
-	static int BasicOffset;
+	//搜索字符
+	std::string SearchText;
+
+	//是否进入新建项目
+	static bool NeedEnterNewProject = false;
 
 	namespace StartUI
 	{
 		using namespace xs;
+
+		bool NeedResizeAnimation = false;
 
 		void DrawTitle()
 		{
@@ -25,17 +35,33 @@ namespace Start
 
 			//初始化
 			static bool init = false;
-			if (!init)
+			if (!init || (NeedResizeAnimation && StartClock == 49))
 			{
 				init = true;
 
 				pos.x.SetAnimationStartValue(WindowSize.x / 50);
-				pos.y.SetAnimationStartValue(WindowSize.y / 15 + BasicOffset);
-				pos.y.SetAnimation(WindowSize.y / 15, 15);
+				if (!NeedResizeAnimation)
+				{
+					pos.y.SetAnimationStartValue(WindowSize.y / 15 + UI::BasicOffset);
+					pos.y.SetAnimation(WindowSize.y / 15, 15);
+				}
+				else
+				{
+					pos.y.SetAnimationStartValue(WindowSize.y / 15);
+				}
 
-				LineX.SetAnimationStartValue(WindowSize.x / 8);
-				LineX2.SetAnimationStartValue(WindowSize.x / 8);
-				LineX2.SetAnimation(WindowSize.x * 0.95,15);
+				if(NeedResizeAnimation)
+				{
+					LineX.SetAnimationStartValue(WindowSize.x / 7);
+					LineX.SetAnimation(WindowSize.x / 8,15);
+					LineX2.SetAnimation(WindowSize.x * 0.95, 15);
+				}
+				else
+				{
+					LineX.SetAnimationStartValue(WindowSize.x / 8);
+					LineX2.SetAnimationStartValue(WindowSize.x / 8);
+					LineX2.SetAnimation(WindowSize.x * 0.95, 15);
+				}
 			}
 
 			if (XMsg::WindowMsg::IsWindowResize())
@@ -67,115 +93,6 @@ namespace Start
 			XGraph::LineShape::Line(LineX.value, pos.y.value, LineX2.value, pos.y.value, window);
 		}
 
-		void DrawHistory()
-		{
-			RenWin& window = MainWindow;
-
-			static RenderTexture HistoryRt;
-
-			static bool NeedRedraw = true;
-
-			//动画
-			static EV2 pos, size;
-			static EV alpha;
-
-			//边框Alpha
-			static int BorderAlpha = 0;
-
-			//初始化
-			static bool init = false;
-			if (!init)
-			{
-				init = true;
-
-				//设置位置动画
-				pos.x.SetAnimationStartValue(WindowSize.x / 50);
-				pos.y.SetAnimationStartValue(WindowSize.y / 5 + BasicOffset);
-				pos.y.SetAnimation(WindowSize.y / 5, 15);
-
-				//设置大小动画
-				size.x.SetAnimationStartValue(WindowSize.x / 1.5);
-				size.y.SetAnimationStartValue(WindowSize.y * 0.7);
-
-				//设置透明度
-				alpha.SetAnimation(255, 15);
-			}
-
-			//窗口变化时重设位置与大小
-			if (XMsg::WindowMsg::IsWindowResize())
-			{
-				//设置位置动画
-				pos.x.SetAnimation(WindowSize.x / 50,15);
-				pos.y.SetAnimation(WindowSize.y / 5, 15);
-
-				//设置大小动画
-				size.x.SetAnimation(WindowSize.x / 1.5,15);
-				size.y.SetAnimation(WindowSize.y * 0.7,15);
-			}
-
-			if (!NeedRedraw)
-			{
-				NeedRedraw = UI::IsAnimations(size.x, size.y);
-			}
-
-			size.x.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
-			size.y.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
-			pos.x.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
-			pos.y.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
-			alpha.UpdateAnimation(XEase::EaseBasic::easeOut, 2);
-
-			//重绘
-			if (NeedRedraw)
-			{
-				int NewW = size.x.value + 2, NewH = size.y.value + 2;
-				if (HistoryRt.resize({ unsigned int(NewW),unsigned int(NewH) }))
-				{
-					static Color ClearColor = UD.IsDarkMode ? Color(0, 0, 0, 0) : Color(255, 255, 255, 0);
-					HistoryRt.clear(ClearColor);
-
-					//绘制底色
-					XGraph::SetFillColor(UI::FillColor);
-					XGraph::RectangleShape::FillRoundRect_WithoutBorder(1,1, size.x.value, size.y.value, UI::RoundSize, HistoryRt);
-
-					HistoryRt.display();	
-					
-				}
-
-				NeedRedraw = false;
-			}
-
-			//绘制纹理
-			Sprite s(HistoryRt.getTexture());
-			s.setPosition({ float(pos.x.value - 1),float(pos.y.value - 1) });
-			if (alpha.IsAnimation()) s.setColor(Color(255, 255, 255, alpha.value));
-			else s.setColor(Color::White);
-			window.draw(s);
-
-			//绘制边框
-			if(BorderAlpha > 0)
-			{
-				Color BorderColor = UI::MainColor;
-				BorderColor.a = BorderAlpha;
-				XGraph::SetColor(BorderColor);
-				static int lw = max(1, ScreenSize.x / 1000);
-				XGraph::LineShape::SetLineWidth(lw);
-
-				XGraph::RectangleShape::RoundRect(pos.x.value, pos.y.value, size.x.value, size.y.value, UI::RoundSize, window);
-			}
-
-			//消息处理
-			if (XMsg::MouseMsg::IsMouseIn(pos.x.value, pos.y.value, size.x.value, size.y.value))
-			{
-				if (BorderAlpha + 40 < 255) BorderAlpha += 40;
-				else BorderAlpha = 255;
-			}
-			else
-			{
-				if (BorderAlpha - 20 > 0) BorderAlpha -= 20;
-				else BorderAlpha = 0;
-			}
-		}
-
 		void DrawSearch()
 		{
 			using namespace std;
@@ -184,6 +101,9 @@ namespace Start
 			RenWin& window = MainWindow;
 
 			static RenderTexture SearchRt;
+
+			static UI::InPutRectUI Input;
+			static IMAGE Icon;
 
 			static bool NeedRedraw = true;
 
@@ -196,21 +116,40 @@ namespace Start
 
 			//初始化
 			static bool init = false;
-			if (!init)
+			if (!init || (NeedResizeAnimation && StartClock == 44))
 			{
-				init = true;
-
 				//设置大小动画
 				size.x.SetAnimationStartValue(WindowSize.x / 1.5);
 				size.y.SetAnimationStartValue(WindowSize.y / 25);
 
 				//设置位置动画
 				pos.x.SetAnimationStartValue(WindowSize.x / 50);
-				pos.y.SetAnimationStartValue(WindowSize.y / 7 + BasicOffset);
+				pos.y.SetAnimationStartValue(WindowSize.y / 7 + UI::BasicOffset);
 				pos.y.SetAnimation(WindowSize.y / 7,15);
 
+				//设置输入框
+				Input.x = WindowSize.x / 50, Input.y = WindowSize.y / 7;
+				Input.w = WindowSize.x / 1.5, Input.h = WindowSize.y / 25;
+				Input.fx = Input.x + UI::BasicOffset / 2;
+				Input.fy = Input.y + Input.h / 2;
+
+				Input.CurSpeed = 1;
+				Input.CurColor = Input.TextColor = UD.IsDarkMode ? Color::White : Color::Black;
+
+				Input.tips = "键入以筛选历史";
+				Input.TipColor = Color(150, 150, 150);
+
 				//设置透明度动画
+				alpha.SetAnimationStartValue(0);
 				alpha.SetAnimation(255, 15);
+
+				if(!init)
+				{
+					//获取图像
+					XImage::NewImage(Icon, AppPath::ImgPath / L"Start" / L"Search.dll");
+				}
+
+				init = true;
 			}
 
 			//窗口变化时重设位置与大小
@@ -223,6 +162,18 @@ namespace Start
 				//设置大小动画
 				size.x.SetAnimation(WindowSize.x / 1.5, 15);
 				size.y.SetAnimation(WindowSize.y / 25, 15);
+
+				//设置输入框
+				Input.x = WindowSize.x / 50, Input.y = WindowSize.y / 7;
+				Input.w = WindowSize.x / 1.5, Input.h = WindowSize.y / 25;
+				Input.fx = Input.x + UI::BasicOffset / 2;
+				Input.fy = Input.y + Input.h / 2;
+
+				Input.CurSpeed = 1;
+				Input.CurColor = Input.TextColor = UD.IsDarkMode ? Color::White : Color::Black;
+
+				Input.tips = "键入以筛选历史";
+				Input.TipColor = Color(150, 150, 150);
 			}
 
 			if (!NeedRedraw)
@@ -274,6 +225,134 @@ namespace Start
 				XGraph::RectangleShape::RoundRect(pos.x.value, pos.y.value, size.x.value, size.y.value, UI::RoundSize, window);
 			}
 
+			//绘制输入
+			XText::SetFontSize(UI::FontSize);
+			Input.Draw(window, SearchText);
+
+			//绘制搜索框
+			float Scale = size.y.value / 1.3 / 512.0;
+			if (!Input.IsCin) Icon.color = Color(150, 150, 150);
+			else Icon.color = UD.IsDarkMode ? Color::White : Color::Black;
+			XImage::PutScaleImage(Icon, pos.x.value + size.x.value * 0.98, pos.y.value + size.y.value / 2, Scale, Scale, window, 1, 0.5);
+
+			//消息处理
+			if (XMsg::MouseMsg::IsMouseIn(pos.x.value, pos.y.value, size.x.value, size.y.value))
+			{
+				if (BorderAlpha + 40 < 255) BorderAlpha += 40;
+				else BorderAlpha = 255;
+			}
+			else
+			{
+				if(Input.IsCin)
+				{
+					if (BorderAlpha + 40 < 255) BorderAlpha += 40;
+					else BorderAlpha = 255;
+				}
+				else
+				{
+					if (BorderAlpha - 20 > 0) BorderAlpha -= 20;
+					else BorderAlpha = 0;
+				}
+			}
+		}
+
+		void DrawHistory()
+		{
+			RenWin& window = MainWindow;
+
+			static RenderTexture HistoryRt;
+
+			static bool NeedRedraw = true;
+
+			//动画
+			static EV2 pos, size;
+			static EV alpha;
+
+			//边框Alpha
+			static int BorderAlpha = 0;
+
+			//初始化
+			static bool init = false;
+			if (!init || (NeedResizeAnimation && StartClock == 39))
+			{
+				init = true;
+
+				//设置位置动画
+				pos.x.SetAnimationStartValue(WindowSize.x / 50);
+				pos.y.SetAnimationStartValue(WindowSize.y / 5 + UI::BasicOffset);
+				pos.y.SetAnimation(WindowSize.y / 5, 15);
+
+				//设置大小动画
+				size.x.SetAnimationStartValue(WindowSize.x / 1.5);
+				size.y.SetAnimationStartValue(WindowSize.y * 0.7);
+
+				//设置透明度
+				alpha.SetAnimationStartValue(0);
+				alpha.SetAnimation(255, 15);
+			}
+
+			//窗口变化时重设位置与大小
+			if (XMsg::WindowMsg::IsWindowResize())
+			{
+				//设置位置动画
+				pos.x.SetAnimation(WindowSize.x / 50, 15);
+				pos.y.SetAnimation(WindowSize.y / 5, 15);
+
+				//设置大小动画
+				size.x.SetAnimation(WindowSize.x / 1.5, 15);
+				size.y.SetAnimation(WindowSize.y * 0.7, 15);
+			}
+
+			if (!NeedRedraw)
+			{
+				NeedRedraw = UI::IsAnimations(size.x, size.y);
+			}
+
+			size.x.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+			size.y.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+			pos.x.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+			pos.y.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+			alpha.UpdateAnimation(XEase::EaseBasic::easeOut, 2);
+
+			//重绘
+			if (NeedRedraw)
+			{
+				int NewW = size.x.value + 2, NewH = size.y.value + 2;
+				if (HistoryRt.resize({ unsigned int(NewW),unsigned int(NewH) }))
+				{
+					static Color ClearColor = UD.IsDarkMode ? Color(0, 0, 0, 0) : Color(255, 255, 255, 0);
+					HistoryRt.clear(ClearColor);
+
+					//绘制底色
+					XGraph::SetFillColor(UI::FillColor);
+					XGraph::RectangleShape::FillRoundRect_WithoutBorder(1, 1, size.x.value, size.y.value, UI::RoundSize, HistoryRt);
+
+					HistoryRt.display();
+
+				}
+
+				NeedRedraw = false;
+			}
+
+			//绘制纹理
+			Sprite s(HistoryRt.getTexture());
+			s.setPosition({ float(pos.x.value - 1),float(pos.y.value - 1) });
+			if (alpha.IsAnimation()) s.setColor(Color(255, 255, 255, alpha.value));
+			else s.setColor(Color::White);
+			window.draw(s);
+
+			//绘制边框
+			if (BorderAlpha > 0)
+			{
+				Color BorderColor = UI::MainColor;
+				BorderColor.a = BorderAlpha;
+				XGraph::SetColor(BorderColor);
+				static int lw = max(1, ScreenSize.x / 1000);
+				XGraph::LineShape::SetLineWidth(lw);
+
+				XGraph::RectangleShape::RoundRect(pos.x.value, pos.y.value, size.x.value, size.y.value, UI::RoundSize, window);
+			}
+
 			//消息处理
 			if (XMsg::MouseMsg::IsMouseIn(pos.x.value, pos.y.value, size.x.value, size.y.value))
 			{
@@ -308,25 +387,29 @@ namespace Start
 
 			//初始化
 			static bool init = false;
-			if (!init)
+			if (!init || (NeedResizeAnimation && StartClock == 34))
 			{
-				init = true;
-
 				filesystem::path ImagePath = AppPath::ImgPath / L"Start";
 				wstring FileName[3] = { L"New.dll",L"Open.dll",L"Set.dll" };
 
 				for (int i = 0; i < 3; i++)
 				{
-					//加载图像
-					XImage::NewImage(Icon[i], ImagePath / FileName[i]);
+					if(!init)
+					{
+						//加载图像
+						XImage::NewImage(Icon[i], ImagePath / FileName[i]);
+					}
 
 					//设置位置动画
-					pos[i].x.SetAnimationStartValue(BasicOffset * 4);
-					pos[i].y.SetAnimationStartValue(BasicOffset * 2 + BasicOffset * 2 * i);
-					pos[i].y.SetAnimation(BasicOffset + BasicOffset * 2 * i, 15);
+					pos[i].x.SetAnimationStartValue(UI::BasicOffset * 4);
+					pos[i].y.SetAnimationStartValue(UI::BasicOffset * 2 + UI::BasicOffset * 2 * i);
+					pos[i].y.SetAnimation(UI::BasicOffset + UI::BasicOffset * 2 * i, 15);
 
 					//设置透明度
+					alpha[i].SetAnimationStartValue(0);
 					alpha[i].SetAnimation(255, 15);
+
+					BackAlpha[i] = 0;
 				}
 
 				totalpos.x.SetAnimationStartValue(WindowSize.x * 0.7);
@@ -334,6 +417,8 @@ namespace Start
 
 				size.x.SetAnimationStartValue(WindowSize.x * 0.2);
 				size.y.SetAnimationStartValue(WindowSize.y / 2);
+
+				init = true;
 			}
 
 			//位置大小调整
@@ -405,7 +490,7 @@ namespace Start
 						if (alpha[i].IsAnimation()) Icon[i].color.a = alpha[i].value;
 						else Icon[i].color.a = 255;
 
-						XImage::PutScaleImage(Icon[i], 1 + BasicOffset * 3, 1 + pos[i].y.value, Scale, Scale, MenuRt,0.5,0.5);
+						XImage::PutScaleImage(Icon[i], 1 + UI::BasicOffset * 3, 1 + pos[i].y.value, Scale, Scale, MenuRt,0.5,0.5);
 					}
 
 					MenuRt.display();
@@ -415,7 +500,7 @@ namespace Start
 			//背景绘制
 			for (int i = 0; i < 3; i++)
 			{
-				static int H = BasicOffset * 1.8;
+				static int H = UI::BasicOffset * 1.8;
 				if (BackAlpha[i] > 0)
 				{
 					static Color FillColor = UD.IsDarkMode ? Color(30, 30, 30) : Color(255, 255, 255);
@@ -436,13 +521,32 @@ namespace Start
 			//消息处理
 			for (int i = 0; i < 3; i++)
 			{
-				static int H = BasicOffset * 1.8;
+				static int H = UI::BasicOffset * 1.8;
 				if (XMsg::MouseMsg::IsMouseIn(
 					totalpos.x.value, totalpos.y.value + pos[i].y.value - H / 2,
 					size.x.value, H))
 				{
 					if (BackAlpha[i] + 40 < 100) BackAlpha[i] += 40;
 					else BackAlpha[i] = 100;
+
+					if (XMsg::MouseMsg::IsMouseDown(VK::MouseLeft))
+					{
+						//新建项目
+						if (i == 0)
+						{
+							NeedEnterNewProject = true;
+						}
+						//打开项目
+						if (i == 1)
+						{
+
+						}
+						//设置
+						if (i == 2)
+						{
+
+						}
+					}
 				}
 				else
 				{
@@ -463,13 +567,9 @@ namespace Start
 		using namespace xs;
 		using namespace std;
 
-		int StartClock = 50;
-
-		//设置基本偏移
-		WindowSize = XWindow::GetWindowSize(window);
-		BasicOffset = WindowSize.x / 50;
-
 		XWindow::SetTitle(window, "Anima - 开始");
+		
+		StartClock = 50;
 
 		while (XMsg::IsOpen(window))
 		{
@@ -481,11 +581,27 @@ namespace Start
 			XGraph::SetFillColor(BackColor);
 			XGraph::RectangleShape::FillRect_WithoutBorder(0, 0, WindowSize.x, WindowSize.y, window);
 
+			//新建项目
+			if (NeedEnterNewProject)
+			{
+				NewProject::Enter();
+				NeedEnterNewProject = false;
+
+				//重设动画
+				StartUI::NeedResizeAnimation = true;
+				StartClock = 50;
+
+				//重设窗口标题
+				XWindow::SetTitle(window, "Anima - 开始");
+			}
+
 			if (StartClock > 0) StartClock -= 1;
 			if(StartClock < 50) StartUI::DrawTitle();
 			if (StartClock < 45) StartUI::DrawSearch();
 			if (StartClock < 40) StartUI::DrawHistory();
 			if (StartClock < 35) StartUI::DrawMenu();
+
+			if(StartClock == 0) StartUI::NeedResizeAnimation = false;
 		}
 	}
 }

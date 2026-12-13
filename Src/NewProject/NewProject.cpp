@@ -206,6 +206,8 @@ namespace NewProject
 				static EV2 pos;
 				static EV Alpha;
 
+				static EV2 size;
+
 				//初始化
 				static bool init = false;
 				if (!init || (NeedResizeAnimation && StartClockSub == 44))
@@ -213,8 +215,11 @@ namespace NewProject
 					init = true;
 
 					pos.x.SetAnimationStartValue(WindowSize.x / 50);
-					pos.y.SetAnimationStartValue(WindowSize.y / 6 + BasicNewOffset + UI::BasicOffset);
-					pos.y.SetAnimation(WindowSize.y / 6 + BasicNewOffset, 15);
+					pos.y.SetAnimationStartValue(WindowSize.y / 6 + BasicNewOffset * 0.75 + UI::BasicOffset);
+					pos.y.SetAnimation(WindowSize.y / 6 + BasicNewOffset * 0.75, 15);
+
+					size.x.SetAnimationStartValue(WindowSize.x / 3);
+					size.y.SetAnimationStartValue(ScreenSize.y / 30);
 
 					Alpha.SetAnimationStartValue(0);
 					Alpha.SetAnimation(255, 15);
@@ -224,12 +229,17 @@ namespace NewProject
 				if (XMsg::WindowMsg::IsWindowResize())
 				{
 					pos.x.SetAnimation(WindowSize.x / 50, 15);
-					pos.y.SetAnimation(WindowSize.y / 6 + BasicNewOffset, 15);
+					pos.y.SetAnimation(WindowSize.y / 6 + BasicNewOffset * 0.75, 15);
+
+					size.x.SetAnimation(WindowSize.x / 3,15);
+					size.y.SetAnimation(ScreenSize.y / 30,15);
 				}
 
 				//更新动画
 				pos.x.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
 				pos.y.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+				size.x.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+				size.y.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
 				Alpha.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
 
 				//绘制
@@ -237,11 +247,80 @@ namespace NewProject
 				else FontColor.a = 255;
 				XText::SetFontConfig(FontColor, FontSize);
 				XText::SetFontAdjust(ADJUST_LEFT, ADJUST_CENTER);
-				XText::Xyprintf(pos.x.value, pos.y.value, L"项目名称", window);
+				XText::Xyprintf(pos.x.value + BasicNewOffset / 4, pos.y.value, L"项目名称", window);
 
+				//绘制输入框
+				static Color FillColor = UI::FillColor;
+				if(Alpha.IsAnimation()) FillColor.a = Alpha.value / 1.5;
+				else FillColor.a = 255 / 1.5;
+				XGraph::SetFillColor(FillColor);
+				XGraph::RectangleShape::FillRoundRect_WithoutBorder(
+					pos.x.value, pos.y.value + BasicNewOffset / 4, size.x.value, size.y.value,UI::RoundSize, window);
 			}
 #pragma endregion
 
+			//绘制项目位置
+#pragma region MyRegion
+			if (StartClockSub < 40)
+			{
+				static int FontSize = UI::FontSize * 1.3;
+				static Color FontColor = UD.IsDarkMode ? Color::White : Color::Black;
+
+				static EV2 pos;
+				static EV Alpha;
+
+				static EV2 size;
+
+				//初始化
+				static bool init = false;
+				if (!init || (NeedResizeAnimation && StartClockSub == 39))
+				{
+					init = true;
+
+					pos.x.SetAnimationStartValue(WindowSize.x / 50);
+					pos.y.SetAnimationStartValue(WindowSize.y / 6 + BasicNewOffset * 2 + UI::BasicOffset);
+					pos.y.SetAnimation(WindowSize.y / 6 + BasicNewOffset * 2, 15);
+
+					size.x.SetAnimationStartValue(WindowSize.x / 3);
+					size.y.SetAnimationStartValue(ScreenSize.y / 30);
+
+					Alpha.SetAnimationStartValue(0);
+					Alpha.SetAnimation(255, 15);
+				}
+
+				//位置适应
+				if (XMsg::WindowMsg::IsWindowResize())
+				{
+					pos.x.SetAnimation(WindowSize.x / 50, 15);
+					pos.y.SetAnimation(WindowSize.y / 6 + BasicNewOffset * 2, 15);
+
+					size.x.SetAnimation(WindowSize.x / 3, 15);
+					size.y.SetAnimation(ScreenSize.y / 30, 15);
+				}
+
+				//更新动画
+				pos.x.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+				pos.y.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+				size.x.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+				size.y.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+				Alpha.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+
+				//绘制
+				if (Alpha.IsAnimation()) FontColor.a = Alpha.value;
+				else FontColor.a = 255;
+				XText::SetFontConfig(FontColor, FontSize);
+				XText::SetFontAdjust(ADJUST_LEFT, ADJUST_CENTER);
+				XText::Xyprintf(pos.x.value + BasicNewOffset / 4, pos.y.value, L"项目位置", window);
+
+				//绘制输入框
+				static Color FillColor = UI::FillColor;
+				if (Alpha.IsAnimation()) FillColor.a = Alpha.value / 1.5;
+				else FillColor.a = 255 / 1.5;
+				XGraph::SetFillColor(FillColor);
+				XGraph::RectangleShape::FillRoundRect_WithoutBorder(
+					pos.x.value, pos.y.value + BasicNewOffset / 4, size.x.value, size.y.value, UI::RoundSize, window);
+			}
+#pragma endregion
 		}
 	}
 

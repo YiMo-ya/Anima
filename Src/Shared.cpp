@@ -20,6 +20,9 @@ namespace AppPath
 
 	//当前程序路径
 	fs::path ExePath = fs::current_path();
+
+	//图片路径
+	fs::path ImgPath = fs::current_path() / L"Image";
 }
 
 namespace UI
@@ -28,7 +31,7 @@ namespace UI
 	int FontSize;
 
 	//标准色
-	Color MainColor = Color(170,190,255);
+	Color MainColor = Color(190,170,255);
 
 	//标准填充色
 	Color FillColor;

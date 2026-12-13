@@ -148,6 +148,7 @@
     <ClCompile Include="Src\Main\Main.cpp" />
     <ClCompile Include="Src\Shared.cpp" />
     <ClCompile Include="Src\Start\Start.cpp" />
+    <ClCompile Include="Src\UI\UI.cpp" />
     <ClCompile Include="Src\User\User.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -156,6 +157,7 @@
     <ClInclude Include="Src\Main\Main.h" />
     <ClInclude Include="Src\Shared.h" />
     <ClInclude Include="Src\Start\Start.h" />
+    <ClInclude Include="Src\UI\UI.h" />
     <ClInclude Include="Src\User\User.h" />
   </ItemGroup>
   <ItemGroup>

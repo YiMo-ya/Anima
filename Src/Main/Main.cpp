@@ -108,6 +108,9 @@ namespace Main
 	//软件初始化逻辑
 	void Init()
 	{
+		//设置字体
+		XText::SetFont(L"FontLoader.dll");
+
 		//加载用户配置
 		UD.LoadUserData(L"Data.dat");
 
@@ -130,6 +133,8 @@ namespace Main
 		XWindow::CreateGraphWindow(MainWindow, L"Anima",-1,-1,LastW,LastH);
 		//设置图标
 		SetWindowIconFromResource(MainWindow, 101);
+		//设置最小大小
+		XWindow::SetWindowMinSize(MainWindow, ScreenSize.x / 2, ScreenSize.y / 2);
 
 		//如果DWM可用则设置外观
 		if(CanUseDWM)
@@ -156,19 +161,22 @@ namespace Main
 	void Close()
 	{
 		//缓存上一次的窗口大小
-		WindowSize = XWindow::GetWindowSize(MainWindow);
-
-		//统一使用 ExePath 拼接的绝对路径，避免与工作目录不一致导致写错位置；
-		//使用 error_code 重载，防止异常从退出路径抛出
-		std::error_code ec;
-		filesystem::create_directories(AppPath::ExePath / L"User", ec);
-
-		ofstream WindowSaveOut(AppPath::ExePath / L"User" / L"Window.dat");
-		if (WindowSaveOut.is_open())
+		if(!XMsg::WindowMsg::IsWindowMax() && !XMsg::WindowMsg::IsWindowMin())
 		{
-			WindowSaveOut << to_string(WindowSize.x) << " " << to_string(WindowSize.y);
+			WindowSize = XWindow::GetWindowSize(MainWindow);
+
+			//统一使用 ExePath 拼接的绝对路径，避免与工作目录不一致导致写错位置；
+			//使用 error_code 重载，防止异常从退出路径抛出
+			std::error_code ec;
+			filesystem::create_directories(AppPath::ExePath / L"User", ec);
+
+			ofstream WindowSaveOut(AppPath::ExePath / L"User" / L"Window.dat");
+			if (WindowSaveOut.is_open())
+			{
+				WindowSaveOut << to_string(WindowSize.x) << " " << to_string(WindowSize.y);
+			}
+			WindowSaveOut.close();
 		}
-		WindowSaveOut.close();
 
 		//释放窗口图标句柄，避免进程退出前残留 GDI/User 对象
 		ReleaseWindowIcon();
@@ -179,6 +187,7 @@ namespace Main
 int main()
 {
 	xs::XWindow::SetDPIAware();
+	xs::XBatch::SetBatchType(xs::BATCH_HANDLED);
 
 	//进入初始化
 	Main::Init();

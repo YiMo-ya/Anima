@@ -20,7 +20,7 @@ namespace AppPath
 {
 	namespace fs = std::filesystem;
 
-	extern fs::path ExePath;
+	extern fs::path ExePath,ImgPath;
 }
 
 namespace UI

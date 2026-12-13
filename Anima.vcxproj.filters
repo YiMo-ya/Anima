@@ -1,0 +1,75 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Code">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Code\Main">
+      <UniqueIdentifier>{164156cc-3d24-40aa-a9be-ebbe77610ddd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Code\Start">
+      <UniqueIdentifier>{15f4bb6e-d5b8-4767-8b4a-b61f5bdbf302}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Code\Shared">
+      <UniqueIdentifier>{093bc3ae-cd68-403b-af0b-08692bb91b85}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="res">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="Code\User">
+      <UniqueIdentifier>{75afc208-3305-4409-9350-7154879cff3d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Code\Debug">
+      <UniqueIdentifier>{2b9f8c18-f98b-4ea9-9278-c87887ba36a4}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Src\Main\Main.cpp">
+      <Filter>Code\Main</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Start\Start.cpp">
+      <Filter>Code\Start</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Shared.cpp">
+      <Filter>Code\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\User\User.cpp">
+      <Filter>Code\User</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Debug\Debug.cpp">
+      <Filter>Code\Debug</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Src\Main\Main.h">
+      <Filter>Code\Main</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Start\Start.h">
+      <Filter>Code\Start</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Shared.h">
+      <Filter>Code\Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="resource.h">
+      <Filter>res</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\User\User.h">
+      <Filter>Code\User</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Debug\Debug.h">
+      <Filter>Code\Debug</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Anima.rc">
+      <Filter>res</Filter>
+    </ResourceCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="Ico\Ico.ico">
+      <Filter>res</Filter>
+    </Image>
+  </ItemGroup>
+</Project>

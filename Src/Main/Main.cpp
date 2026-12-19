@@ -145,7 +145,7 @@ namespace Main
 		}
 		else
 		{
-			XWindow::SetBackGroundColor(UD.IsDarkMode ? Color(30, 30, 30) : Color(230, 230, 230));
+			XWindow::SetBackGroundColor(UD.IsDarkMode ? Color(250, 250, 250) : Color(230, 230, 230));
 		}
 
 		//设置基本偏移

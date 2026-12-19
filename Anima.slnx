@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="Anima.vcxproj" />
+  <Project Path="Anima.vcxproj" Id="f2ec8926-721f-4ac3-8eb0-669da38cac69" />
 </Solution>

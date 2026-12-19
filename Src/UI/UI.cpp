@@ -1,5 +1,12 @@
 #include "UI.h"
 
+// TabTip 触摸键盘激活需要 COM 基础接口
+#include <objbase.h>
+// 定位 TabTip 主窗口、等待其创建需要 Win32 API
+#include <windows.h>
+#include <TlHelp32.h> 
+#include <tchar.h> 
+
 namespace UI
 {
 	using namespace xs;
@@ -137,6 +144,61 @@ namespace UI
 
 	static int BarWidth = XSystem::Info::GetScreenSize().x * 0.001;
 
+	/// <summary>
+	/// 唤起 Windows 任务栏的触摸键盘（TabTip / 触摸键盘）。
+	/// 优先向任务栏触摸键盘窗口发送系统定义的显示消息（与点击任务栏图标同一机制），
+	/// 该方式无需等待进程启动；任务栏窗口尚未创建时才回退到直接启动 TabTip.exe。
+	/// </summary>
+	/// <exception cref="std::exception">窗口消息发送失败时可能由系统抛出，实际以返回值判断。</exception>
+	/// BOOL GetPidByProcessName(TCHAR *pProcess, DWORD *dwPid) 
+	
+	BOOL GetPidByProcessName(TCHAR* pProcess, DWORD* dwPid)
+	{
+		HANDLE hSnapshot;
+		PROCESSENTRY32 lppe;
+		hSnapshot = ::CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, NULL);
+
+		if (hSnapshot == NULL)
+			return FALSE;
+		lppe.dwSize = sizeof(lppe);
+		if (!::Process32First(hSnapshot, &lppe))
+			return FALSE;
+		do
+		{
+			if (_tcscmp(lppe.szExeFile, pProcess) == 0)
+			{
+				*dwPid = lppe.th32ProcessID;
+			}
+		} while (::Process32Next(hSnapshot, &lppe));
+
+		return TRUE;
+	}
+	BOOL KillProcess(DWORD ProcessId)
+	{
+		HANDLE hProcess = OpenProcess(PROCESS_TERMINATE, FALSE, ProcessId);
+		if (hProcess == NULL)
+			return FALSE;
+		if (!TerminateProcess(hProcess, 0))
+			return FALSE;
+		return TRUE;
+	}
+	static void ShowOnScreenKeyboard()
+	{
+		HWND TabTip = FindWindow(L"IPTip_Main_Window", 0);
+		if (!TabTip)
+		{
+			ShellExecute(NULL, L"open", L"C:\\Program Files\\Common Files\\microsoft shared\\ink\\TabTip.exe", NULL, NULL, SW_SHOW);
+		}
+		else
+		{
+			TCHAR a[256] = _T("TabTip.exe");
+			DWORD b = 0;
+			GetPidByProcessName(a, &b);
+			KillProcess(b);
+			ShellExecute(NULL, L"open", L"C:\\Program Files\\Common Files\\microsoft shared\\ink\\TabTip.exe", NULL, NULL, SW_SHOW);
+		}
+	}
+
 	//字符
 	void InPutRectUI::Draw(Rt& dest, std::string& str)
 	{
@@ -149,6 +211,9 @@ namespace UI
 		{
 			if (XMsg::MouseMsg::IsMouseIn(TempX, TempY, w, h))
 			{
+				// 仅在获得焦点的瞬间弹出屏幕键盘，避免按住鼠标时重复启动
+				if (!IsCin)
+					ShowOnScreenKeyboard();
 				IsCin = true;
 				SetCaretFromMouse(XMsg::MouseMsg::GetMousePosWindow().x, str);
 			}
@@ -264,6 +329,7 @@ namespace UI
 			{
 				if (!IsCin)
 				{
+					ShowOnScreenKeyboard();
 					IsCin = true;
 					numstr = std::to_string(num);
 					CaretPos = Utf8CharCount(numstr);

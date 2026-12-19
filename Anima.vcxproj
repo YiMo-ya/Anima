@@ -147,6 +147,7 @@
     <ClCompile Include="Src\Debug\Debug.cpp" />
     <ClCompile Include="Src\Main\Main.cpp" />
     <ClCompile Include="Src\NewProject\NewProject.cpp" />
+    <ClCompile Include="Src\ProjectManager\ProjectManager.cpp" />
     <ClCompile Include="Src\Shared.cpp" />
     <ClCompile Include="Src\Start\Start.cpp" />
     <ClCompile Include="Src\UI\UI.cpp" />
@@ -157,6 +158,7 @@
     <ClInclude Include="Src\Debug\Debug.h" />
     <ClInclude Include="Src\Main\Main.h" />
     <ClInclude Include="Src\NewProject\NewProject.h" />
+    <ClInclude Include="Src\ProjectManager\ProjectManager.h" />
     <ClInclude Include="Src\Shared.h" />
     <ClInclude Include="Src\Start\Start.h" />
     <ClInclude Include="Src\UI\UI.h" />

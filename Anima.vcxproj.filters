@@ -30,6 +30,9 @@
     <Filter Include="Code\NewProject">
       <UniqueIdentifier>{58cdf076-aa15-4f45-b6b4-ff2481ab2edd}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Code\ProjectManager">
+      <UniqueIdentifier>{bd701587-dfdd-490d-a629-2c626ea91dd1}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Main\Main.cpp">
@@ -52,6 +55,9 @@
     </ClCompile>
     <ClCompile Include="Src\NewProject\NewProject.cpp">
       <Filter>Code\NewProject</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\ProjectManager\ProjectManager.cpp">
+      <Filter>Code\ProjectManager</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -78,6 +84,9 @@
     </ClInclude>
     <ClInclude Include="Src\NewProject\NewProject.h">
       <Filter>Code\NewProject</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\ProjectManager\ProjectManager.h">
+      <Filter>Code\ProjectManager</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

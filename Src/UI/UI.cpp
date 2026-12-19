@@ -6,6 +6,9 @@
 #include <windows.h>
 #include <TlHelp32.h> 
 #include <tchar.h> 
+#include <shlwapi.h>
+#include <wrl/client.h>
+#include <WinUser.h>
 
 namespace UI
 {
@@ -152,51 +155,89 @@ namespace UI
 	/// <exception cref="std::exception">窗口消息发送失败时可能由系统抛出，实际以返回值判断。</exception>
 	/// BOOL GetPidByProcessName(TCHAR *pProcess, DWORD *dwPid) 
 	
-	BOOL GetPidByProcessName(TCHAR* pProcess, DWORD* dwPid)
-	{
-		HANDLE hSnapshot;
-		PROCESSENTRY32 lppe;
-		hSnapshot = ::CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, NULL);
+	static const GUID CLSID_UIHostNoLaunch =
+	{ 0x4ce576fa,0x83dc,0x4f88,{0x95,0x1c,0x9d,0x07,0x82,0xb4,0xe3,0x76} };
+	static const GUID IID_ITipInvocation =
+	{ 0x37c994e7,0x432b,0x4834,{0xa2,0xf7,0xdc,0xe1,0xf1,0x3b,0x83,0x4b} };
+	struct ITipInvocation : IUnknown { virtual HRESULT STDMETHODCALLTYPE Toggle(HWND) = 0; };
 
-		if (hSnapshot == NULL)
-			return FALSE;
-		lppe.dwSize = sizeof(lppe);
-		if (!::Process32First(hSnapshot, &lppe))
-			return FALSE;
-		do
-		{
-			if (_tcscmp(lppe.szExeFile, pProcess) == 0)
-			{
-				*dwPid = lppe.th32ProcessID;
-			}
-		} while (::Process32Next(hSnapshot, &lppe));
+	static void AllowDesktopTabTip() {
+		HKEY k;
+		if (RegCreateKeyExW(HKEY_CURRENT_USER,
+			L"SOFTWARE\\Microsoft\\TabletTip\\1.7", 0, nullptr,
+			REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, nullptr, &k, nullptr) == ERROR_SUCCESS) {
+			DWORD v = 1;
+			RegSetValueExW(k, L"EnableDesktopModeAutoInvoke", 0, REG_DWORD, (BYTE*)&v, 4);
+			RegSetValueExW(k, L"DisableNewKeyboardExperience", 0, REG_DWORD, (BYTE*)&v, 4); // 回旧版布局，Win11 更稳
+			RegCloseKey(k);
+		}
+	}
 
-		return TRUE;
+	static bool TabTipVisible() {
+		HWND h = FindWindowW(L"IPTip_Main_Window", nullptr);
+		if (!h) return false;
+		LONG s = GetWindowLongW(h, GWL_STYLE);
+		return (s & WS_VISIBLE) && !(s & WS_DISABLED);
 	}
-	BOOL KillProcess(DWORD ProcessId)
+
+	bool IsTouchOrTabletContext()
 	{
-		HANDLE hProcess = OpenProcess(PROCESS_TERMINATE, FALSE, ProcessId);
-		if (hProcess == NULL)
-			return FALSE;
-		if (!TerminateProcess(hProcess, 0))
-			return FALSE;
-		return TRUE;
+		return GetSystemMetrics(SM_CONVERTIBLESLATEMODE) == 0;
 	}
-	static void ShowOnScreenKeyboard()
+	bool IsAutoTouchKeyboardAllowed()
 	{
-		HWND TabTip = FindWindow(L"IPTip_Main_Window", 0);
-		if (!TabTip)
+		HKEY hKey;
+		if (RegOpenKeyExW(
+			HKEY_CURRENT_USER,
+			L"Software\\Microsoft\\TabletTip\\1.7",
+			0,
+			KEY_READ,
+			&hKey) != ERROR_SUCCESS)
 		{
-			ShellExecute(NULL, L"open", L"C:\\Program Files\\Common Files\\microsoft shared\\ink\\TabTip.exe", NULL, NULL, SW_SHOW);
+			return true; // 默认允许
 		}
-		else
+
+		DWORD v = 0;
+		DWORD sz = sizeof(v);
+
+		// Win11 核心：桌面模式自动调用
+		if (RegQueryValueExW(hKey, L"EnableDesktopModeAutoInvoke",
+			nullptr, nullptr, (LPBYTE)&v, &sz) == ERROR_SUCCESS)
 		{
-			TCHAR a[256] = _T("TabTip.exe");
-			DWORD b = 0;
-			GetPidByProcessName(a, &b);
-			KillProcess(b);
-			ShellExecute(NULL, L"open", L"C:\\Program Files\\Common Files\\microsoft shared\\ink\\TabTip.exe", NULL, NULL, SW_SHOW);
+			if (v == 0) { RegCloseKey(hKey); return false; }
 		}
+
+		// 期望可见性（0=隐藏/从不，2=自动）
+		v = 0; sz = sizeof(v);
+		if (RegQueryValueExW(hKey, L"TipbandDesiredVisibility",
+			nullptr, nullptr, (LPBYTE)&v, &sz) == ERROR_SUCCESS)
+		{
+			if (v == 0 || v == 2) { RegCloseKey(hKey); return false; }
+		}
+
+		// 兼容旧版（Win10 可能有）
+		v = 0; sz = sizeof(v);
+		if (RegQueryValueExW(hKey, L"EnableAutotoolbars",
+			nullptr, nullptr, (LPBYTE)&v, &sz) == ERROR_SUCCESS)
+		{
+			if (v == 0) { RegCloseKey(hKey); return false; }
+		}
+
+		RegCloseKey(hKey);
+		return true;
+	}
+
+	// 在自己窗口里“点输入框”时调，别在鼠标按下同步调
+	void ShowTabTip() {
+		AllowDesktopTabTip();
+		HWND hw = GetForegroundWindow();
+
+		if (!IsAutoTouchKeyboardAllowed()) return;
+
+		// 先起进程兜底（Win11 可能没用，但无害）
+		ShellExecuteW(nullptr, L"open",
+			L"C:\\Program Files\\Common Files\\microsoft shared\\ink\\TabTip.exe",
+			nullptr, nullptr, SW_HIDE);
 	}
 
 	//字符
@@ -213,7 +254,7 @@ namespace UI
 			{
 				// 仅在获得焦点的瞬间弹出屏幕键盘，避免按住鼠标时重复启动
 				if (!IsCin)
-					ShowOnScreenKeyboard();
+					ShowTabTip();
 				IsCin = true;
 				SetCaretFromMouse(XMsg::MouseMsg::GetMousePosWindow().x, str);
 			}
@@ -329,7 +370,7 @@ namespace UI
 			{
 				if (!IsCin)
 				{
-					ShowOnScreenKeyboard();
+					ShowTabTip();
 					IsCin = true;
 					numstr = std::to_string(num);
 					CaretPos = Utf8CharCount(numstr);

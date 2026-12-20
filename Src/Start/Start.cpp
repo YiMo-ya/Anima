@@ -14,6 +14,75 @@ namespace Start
 	//是否进入新建项目
 	static bool NeedEnterNewProject = false;
 
+	namespace History
+	{
+		struct His
+		{
+			std::wstring ProjectName;
+			std::filesystem::path ProjectPath;
+			std::wstring LastOpenTime;
+
+			xs::EV2 pos;
+		};
+		std::vector<His> Historys;
+
+		//初始化历史
+		void InitHistory()
+		{
+			Historys.clear();
+
+			using namespace std;
+			using namespace xs;
+
+			//读取历史记录
+			filesystem::path FilePath = AppPath::ExePath / L"User" / L"HisData.dat";
+
+			ifstream HisIn(FilePath);
+			if (HisIn.is_open())
+			{
+				string ProjectName, ProjectPath, LastOpenTime;
+
+				while(!HisIn.eof())
+				{
+					HisIn >> ProjectName >> ProjectPath >> LastOpenTime;
+
+					if (!ProjectName.empty() && !ProjectPath.empty() && !LastOpenTime.empty())
+					{
+						Historys.push_back({ 
+							XString::Convert::utf8_to_wstring(ProjectName) ,
+							filesystem::path(ProjectPath),
+							XString::Convert::utf8_to_wstring(LastOpenTime) });
+					}
+				}
+			}
+			HisIn.close();
+
+		}
+
+		//创建历史
+		void CreateHistory(std::wstring ProjectName,std::wstring ProjectPath)
+		{
+			using namespace std;
+			using namespace xs;
+
+			wstring TimeString = to_wstring(XTime::GetTimeNow_Month()) + L"." + to_wstring(XTime::GetTimeNow_Day());
+			Historys.insert(Historys.begin(), { ProjectName,std::filesystem::path(ProjectPath),TimeString });
+		}
+
+		//置顶历史
+		void FlushHistory(int index)
+		{
+			// 越界保护：空列表或下标非法直接返回，避免对无效迭代器做旋转
+			if (index <= 0 || index >= static_cast<int>(Historys.size())) return;
+
+			// 只把第 index 项提到队首，前面的 0..index-1 整体后移一位
+			// 用 rotate 实现：[0,index) 与 [index,index+1) 交换，等价于「单元素上移」
+			His Target = std::move(Historys[index]);
+			Historys.erase(Historys.begin() + index);
+			Historys.insert(Historys.begin(), std::move(Target));
+		}
+	}
+
 	namespace StartUI
 	{
 		using namespace xs;
@@ -298,12 +367,99 @@ namespace Start
 			pos.y.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
 			alpha.UpdateAnimation(XEase::EaseBasic::easeOut, 2);
 
+			//滚轮
+			static int Wheel = size.y.value / 50;
+			static int WheelSpeed = 0;
+			static int TempWheel = 0;
+			if (XMsg::MouseMsg::IsWheel())
+			{
+				WheelSpeed = XMsg::MouseMsg::GetMouseWheel() / 7;
+				Wheel += WheelSpeed;
+			}
+			if (abs(WheelSpeed) > 2)
+			{
+				Wheel += WheelSpeed;
+				WheelSpeed *= 0.8;
+			}
+			else
+			{
+				WheelSpeed = 0;
+			}
+
+			//滑动条
+			static int ProjectChooseSizeH = ScreenSize.y / 15;
+			int WheelMax = size.y.value / 50;
+			int WheelMin = -(int)(History::Historys.size() - 5) * ProjectChooseSizeH;
+			//滑动条宽度
+			static EV ScrollLineW;
+			//滑动条计时
+			static int ScrollClock = 0;
+
+			//滚轮钳制
+			Wheel = max(Wheel, WheelMin);
+			Wheel = min(Wheel, WheelMax);
+
+			//滑动条计算
+			int WheelTotal = WheelMax - WheelMin;
+			float WheelPos = (WheelMax - Wheel) / (float)WheelTotal;
+
+			//坐标检测并拖动
+			if (XMsg::MouseMsg::IsMouseIn(pos.x.value + size.x.value * 0.98, pos.y.value, size.x.value * 0.04, size.y.value))
+			{
+				if (XMsg::KeyMsg::Keystate(VK::MouseLeft))
+				{
+					int MousePosY = XMsg::MouseMsg::GetMousePosWindow().y;
+
+					MousePosY -= pos.y.value;
+					MousePosY -= size.y.value * 0.05;
+
+					float NewPos = MousePosY / float(size.y.value * 0.9);
+					Wheel = WheelMax - NewPos * WheelTotal;
+
+					NeedRedraw = true;
+				}
+			}
+		
+			//重绘检测
+			if (TempWheel != Wheel)
+			{
+				TempWheel = Wheel;
+				if(ScrollClock == 0)
+				{
+					ScrollLineW.SetAnimation(max(3, ScreenSize.x / 300), 15);
+				}
+				ScrollClock = 60;
+				NeedRedraw = true;
+			}
+			if (ScrollLineW.IsAnimation()) NeedRedraw = true;
+
+			//滑动条自动收缩
+			if (ScrollClock > 0)ScrollClock -= 1;
+			if (ScrollClock == 1)
+			{
+				ScrollLineW.SetAnimation(max(1, ScreenSize.x / 1000),15);
+			}
+			
+
+			//搜索
+			static std::string SearchTextTemp;
+			if (SearchTextTemp != SearchText)
+			{
+				SearchTextTemp = SearchText;
+				NeedRedraw = true;
+			}
+
+			static int ChooseIndex = -1;
+			static int MoreIndex = -1;
 			//重绘
 			if (NeedRedraw)
 			{
 				int NewW = size.x.value + 2, NewH = size.y.value + 2;
 				if (HistoryRt.resize({ unsigned int(NewW),unsigned int(NewH) }))
 				{
+					NeedRedraw = false;
+					bool NeedReDrawAgain = false;
+
 					static Color ClearColor = UD.IsDarkMode ? Color(0, 0, 0, 0) : Color(255, 255, 255, 0);
 					HistoryRt.clear(ClearColor);
 
@@ -311,11 +467,151 @@ namespace Start
 					XGraph::SetFillColor(UI::FillColor);
 					XGraph::RectangleShape::FillRoundRect_WithoutBorder(1, 1, size.x.value, size.y.value, UI::RoundSize, HistoryRt);
 
+					//绘制滑动条
+					static bool ScrollLineInit = false;
+					if (!ScrollLineInit)
+					{
+						ScrollLineInit = true;
+						ScrollLineW.SetAnimationStartValue(max(1, ScreenSize.x / 1000));
+					}
+					ScrollLineW.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+					
+					static Color ScrollColor = Color(150, 150, 150);
+					XGraph::LineShape::SetLineWidth(ScrollLineW.value);
+					int y1 = max(size.y.value * 0.05, size.y.value * WheelPos - size.y.value * 0.15);
+					int y2 = min(size.y.value * 0.95, size.y.value * WheelPos + size.y.value * 0.15);
+					XGraph::LineShape::Line(size.x.value * 0.99,y1 ,
+						size.x.value * 0.99,y2 , HistoryRt);
+				
+
+					//绘制历史
+
+					static IMAGE ProjectIcon;
+					//初始化图标
+					static bool Init = false;
+					if (!Init)
+					{
+						XImage::NewImage(ProjectIcon, AppPath::ImgPath / L"Start" / L"Project.dll");
+
+						Init = true;
+					}
+
+					//初始化垃圾桶
+					static IMAGE DelIcon;
+					static bool DelIconInit = false;
+					if (!DelIconInit)
+					{
+						DelIconInit = true;
+
+						XImage::NewImage(DelIcon, AppPath::ImgPath / L"Start" / L"Del.dll");
+					}
+
+					for (int i = 0; i < History::Historys.size();i++)
+					{
+						auto& it = History::Historys[i];
+
+						int w = size.x.value;
+						static int h = ProjectChooseSizeH;
+
+						//计算坐标
+						int x = it.pos.x.value,y = it.pos.y.value + Wheel + i * h;
+
+						it.pos.x.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+						it.pos.y.UpdateAnimation(XEase::EaseBasic::easeOut, 4);
+
+						if (it.pos.x.IsAnimation() || it.pos.y.IsAnimation()) NeedReDrawAgain = true;
+
+						//搜索排除
+						bool IsSearch = true;
+						if (!SearchText.empty())
+						{
+							if (!XString::Find::contains(XString::Convert::wstring_to_utf8(it.ProjectName), SearchText)
+								&& !XString::Find::contains(XString::Convert::wstring_to_utf8(it.ProjectPath), SearchText)
+								&& !XString::Find::contains(XString::Convert::wstring_to_utf8(it.LastOpenTime), SearchText))
+							{
+								IsSearch = false;
+							}
+						}
+
+						//排除绘制
+						if (y + h < 0) continue;
+						if (y > size.y.value) break;
+
+						if (IsSearch)
+						{
+							if (XMsg::MouseMsg::IsMouseIn(pos.x.value + x, pos.y.value + y, w * 0.98, h))
+							{
+								static Color FillColor = UD.IsDarkMode ? Color(70, 70, 70, 170) : Color(200, 200, 200, 170);
+								XGraph::SetFillColor(FillColor);
+								XGraph::RectangleShape::FillRoundRect_WithoutBorder(x + w / 50, y + h / 50, w * 0.96, h * 0.96, UI::RoundSize, HistoryRt);
+
+								ChooseIndex = i;
+							}
+							else if(ChooseIndex == i) ChooseIndex = -1;
+						}
+						else if (ChooseIndex == i) ChooseIndex = -1;
+
+						//绘制
+						
+						//垃圾桶
+						if (it.pos.x.value < 0)
+						{
+							if(it.pos.x.IsAnimation())
+							{
+								if(it.pos.x.end != 0)
+								{
+									XGraph::SetFillColor(Color(255, 100, 100, 255 * it.pos.x.frame / it.pos.x.totalframe));
+									DelIcon.color.a = 255 * it.pos.x.frame / it.pos.x.totalframe;
+								}
+								else
+								{
+									DelIcon.color.a = 255 - 255 * it.pos.x.frame / it.pos.x.totalframe;;
+									XGraph::SetFillColor(Color(255, 100, 100, 255 - 255 * it.pos.x.frame / it.pos.x.totalframe));
+								}
+							}
+							else
+							{
+								XGraph::SetFillColor(Color(255, 100, 100, 255));
+								DelIcon.color.a = 255;
+							}
+							XGraph::RectangleShape::FillRoundRect_WithoutBorder(
+								x + w * 0.96, y, -x, h, UI::RoundSize, HistoryRt);
+							static float Scale = ScreenSize.x / 45 / 512.0;
+							if (it.pos.x.end != 0)
+								XImage::PutScaleImage(DelIcon, w * 0.96 + x / 2, y + h / 2, Scale, Scale, HistoryRt, 0.5, 0.5);
+						}
+
+						//图标
+						static float Scale = WindowSize.x / 25 / 512.0;
+						if (!IsSearch) ProjectIcon.color.a = 100;
+						else ProjectIcon.color.a = 255;
+						XImage::PutScaleImage(ProjectIcon, x + w / 15, y + h / 2, Scale, Scale, HistoryRt, 0.5, 0.5);
+
+						//项目名称
+						static int FontSize = UI::FontSize;
+						static Color FontColor = UD.IsDarkMode ? Color::White : Color::Black;
+						if (IsSearch) FontColor.a = 255;
+						else FontColor.a = 100;
+						XText::SetFontConfig(FontColor, FontSize);
+						XText::SetFontAdjust(ADJUST_LEFT, ADJUST_CENTER);
+						XText::Xyprintf(x + w / 8 ,y + h / 2.3, it.ProjectName, HistoryRt);
+
+						//项目路径
+						if(IsSearch) XText::SetFontConfig(Color(150,150,150), FontSize * 0.9);
+						else XText::SetFontConfig(Color(150, 150, 150,100), FontSize * 0.9);
+						XText::SetFontAdjust(ADJUST_LEFT, ADJUST_BOTTOM);
+						XText::Xyprintf(x + w / 8, y + h / 1.3, it.ProjectPath, HistoryRt);
+
+						//上次打开时间
+						XText::SetFontConfig(FontColor, FontSize * 0.9);
+						XText::SetFontAdjust(ADJUST_RIGHT, ADJUST_CENTER);
+						XText::Xyprintf(x + w * 0.9, y + h / 2, it.LastOpenTime, HistoryRt);
+					}
+
 					HistoryRt.display();
 
+					if (NeedReDrawAgain) NeedRedraw = true;
 				}
-
-				NeedRedraw = false;
 			}
 
 			//绘制纹理
@@ -342,6 +638,44 @@ namespace Start
 			{
 				if (BorderAlpha + 40 < 255) BorderAlpha += 40;
 				else BorderAlpha = 255;
+
+				if (XMsg::MouseMsg::IsMouseMove())
+				{
+					NeedRedraw = true;
+				}
+				//右键处理
+				if (XMsg::MouseMsg::IsMouseDown(VK::MouseRight) && ChooseIndex > -1)
+				{
+					int OffsetX = -ScreenSize.x / 25;
+					History::Historys[ChooseIndex].pos.x.SetAnimation(OffsetX, 15);
+
+					if (MoreIndex > -1)
+					{
+						History::Historys[MoreIndex].pos.x.SetAnimation(0, 15);
+					}
+
+					if(MoreIndex != ChooseIndex)
+					{
+						MoreIndex = ChooseIndex;
+					}
+					else MoreIndex = -1;
+
+					NeedRedraw = true;
+				}
+				//左键处理
+				if (XMsg::MouseMsg::IsMouseDown(VK::MouseLeft) && ChooseIndex > -1)
+				{
+					if (MoreIndex != ChooseIndex)
+					{
+						//加载历史项目
+					}
+					else
+					{
+						History::Historys[MoreIndex].pos.x.SetAnimation(0, 15);
+						MoreIndex = -1;
+						NeedRedraw = true;
+					}
+				}
 			}
 			else
 			{
@@ -555,6 +889,9 @@ namespace Start
 		using namespace std;
 
 		XWindow::SetTitle(window, "Anima Studio - 开始");
+
+		//初始化历史记录
+		History::InitHistory();
 		
 		StartClock = 50;
 
